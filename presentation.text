@@ -1,0 +1,287 @@
+====================================
+PRESENTER NOTES FOR GLOBAL TRAVELCATS
+====================================
+
+--------------------
+Slide 1: TITLE SLIDE NOTES
+--------------------
+Welcome to our presentation on Global TravelCats, a multi-continent journey planner we've developed as our final project. This application demonstrates the practical application of graph algorithms and data structures to solve a real-world problem: planning optimal flight routes for a global journey.
+
+Our team consists of Wenxuan Yang (Ikem) and Yi Feng (Hana), and we're excited to walk you through how we approached this problem and the solutions we implemented.
+
+--------------------
+Slide 2: PROJECT OVERVIEW NOTES
+--------------------
+Global TravelCats is an application designed to help travelers plan complex multi-continent journeys. The program creates a round-trip itinerary that starts and ends in Seattle, visiting user-specified numbers of continents and countries.
+
+What makes our project unique is that it doesn't just find random routes - it intelligently selects destinations based on connectivity and finds truly optimal paths between them. The user can choose to optimize their journey based on three criteria: lowest cost, shortest travel time, or shortest total distance.
+
+One of the core challenges we solved was managing flight connections through layovers. In the real world, direct flights don't exist between all airport pairs, so our system automatically adds logical layover airports when needed.
+
+The program also provides detailed visualization of the journey, showing every airport visited, identifying which ones are layovers, and providing comprehensive metrics on cost, time, and distance.
+
+--------------------
+Slide 3: ALGORITHMS & DATA STRUCTURES NOTES
+--------------------
+At the heart of our application are two core algorithms working together to solve different aspects of the routing problem.
+
+First, we implemented Dijkstra's algorithm with modifications to find the shortest paths between individual airports. This classic graph algorithm works by exploring routes from the starting airport outward, always choosing the lowest-cost option to explore next. We adapted it to handle different optimization criteria - cost, duration, or distance - and to work with our layover constraints.
+
+The second key algorithm addresses the Traveling Salesman Problem aspect of our project. Once we've selected airports to visit, we need to determine the best order to visit them. This is an NP-hard problem, and for our implementation, we used a permutation-based approach that evaluates all possible orderings of the intermediate airports. While this has factorial time complexity, it ensures we find the truly optimal solution for the selected airports.
+
+For data structures, we implemented:
+- A priority queue for Dijkstra's algorithm that efficiently retrieves the next lowest-cost node to explore
+- An adjacency list representation for our flight route graph that balances memory usage with access efficiency
+- Custom path tracking structures for storing and comparing different possible routes
+
+These algorithms and data structures work together to provide a comprehensive solution to the complex problem of global route planning.
+
+--------------------
+Slide 4: ALGORITHM SELECTION RATIONALE NOTES
+--------------------
+Our algorithm selection represents an interesting evolution in our approach to pathfinding. While we initially structured our code as an A* algorithm implementation, we made a significant design decision to set the heuristic function to always return zero.
+
+Looking at the code, you can see this implementation:
+```c
+// Heuristic function (Haversine distance) - Modified
+double heuristic(int from, int to) {
+    // To use Dijkstra's algorithm, the heuristic must always return 0.
+    (void)from; // Mark as unused to avoid compiler warnings
+    (void)to;   // Mark as unused to avoid compiler warnings
+    return 0.0;
+}
+```
+
+This is a critical detail because when the heuristic function returns zero, A* becomes functionally equivalent to Dijkstra's algorithm. The A* algorithm uses a formula f(n) = g(n) + h(n), where g(n) is the cost to reach node n and h(n) is the estimated cost from n to the goal. When h(n) is always 0, the algorithm behaves exactly like Dijkstra's algorithm.
+
+We made this design choice for several reasons:
+1. It simplified the implementation while maintaining the A* structure
+2. It eliminated the need to fine-tune a heuristic function that would be admissible for our complex graph
+3. It guaranteed that we would always find the optimal path (Dijkstra's algorithm is guaranteed to find the shortest path in a weighted graph)
+
+This is an example of how we balanced theoretical algorithm design with practical implementation concerns. While a well-tuned heuristic might have provided better performance in some cases, the zero-heuristic approach gave us more reliable results across all possible airport combinations, which was crucial for handling our layover constraints effectively.
+
+--------------------
+Slide 5: DATA PROCESSING OVERVIEW NOTES
+--------------------
+Our data processing workflow was crucial to creating a realistic flight planning system. We started with the OpenFlights dataset, which contains information on over 7,000 airports worldwide and more than 67,000 routes between them.
+
+Working with the raw data presented several challenges. The dataset was too large for a demonstration application, contained many small or rarely-used airports, and lacked important metrics like flight cost and duration.
+
+Our filtering and enrichment process involved multiple steps:
+1. We first filtered airports by requiring valid IATA codes and keeping only proper airports (removing train stations, bus terminals, etc.)
+2. We calculated a "route count" for each airport to measure its connectivity and importance
+3. We selected representative airports by continent and country to ensure global coverage while keeping the dataset manageable
+4. We generated clean airport data with additional attributes needed for our application
+5. We filtered routes to include only those between our selected airports and enriched them with calculated metrics
+6. Finally, we created our final datasets that would be used by the program
+
+This process reduced our working dataset to approximately 500 significant airports while maintaining global coverage. We also enhanced the route data with realistic cost, duration, and distance calculations, enabling our optimization algorithms to produce meaningful results.
+
+The careful preparation of this data was foundational to all other aspects of our project and ensures that the routes our system generates reflect realistic global travel options.
+
+--------------------
+Slide 6: AIRPORT DATA STRUCTURE NOTES
+--------------------
+The foundation of our system is the Airport data structure. This structure stores all the essential information about each airport in our system.
+
+Looking at the code, you can see we're storing the standard airport identifiers like the IATA code (the three-letter code you see on your luggage tags), the city and country where the airport is located, and the continent. We also maintain geographical coordinates (latitude and longitude) which are essential for distance calculations.
+
+A key attribute we added is the route_count field, which represents how many routes serve this airport. This became our primary metric for airport importance and connectivity in the global air transport network.
+
+We implemented several key functions to work with this data structure:
+- `load_airports()` reads and parses the CSV data file into our airport array
+- `get_airport_index()` provides fast lookup by IATA code, essentially functioning as a hash table
+- `get_countries_in_continent()` allows us to group airports geographically, which is crucial for our itinerary building
+- `get_highest_routecount_airport_by_country()` identifies the most connected airport in a given country
+
+This last function was particularly important for our selection logic, as it allows us to prioritize major international airports that are more likely to have good connections to other destinations.
+
+The careful design of this data structure and its associated functions provided the foundation for building realistic and optimizable travel itineraries.
+
+--------------------
+Slide 7: GRAPH REPRESENTATION NOTES
+--------------------
+To represent the network of flights between airports, we implemented a graph structure using an adjacency list representation. This was chosen for its balance of memory efficiency and access speed.
+
+In our graph, each vertex represents an airport, and each edge represents a direct flight between two airports. As you can see in the code, our Edge structure contains several important pieces of information:
+- The destination airport index (the "to" field)
+- The cost of the flight in dollars
+- The duration of the flight in hours
+- The distance of the flight in kilometers
+
+These multiple edge weights allow us to optimize routes based on different criteria according to user preference.
+
+The Vertex structure is simply a collection of edges (outgoing flights) from a particular airport, along with a count of how many edges there are.
+
+Our global graph array then holds all vertices, effectively representing the entire world air transport network in a form that our algorithms can efficiently process.
+
+The graph is constructed by our `load_routes()` function, which reads the route data from CSV files and creates the appropriate edges between vertices. During this process, we also apply our formulas to calculate realistic cost and duration values based on distance and airport connectivity.
+
+This graph representation is what enables our pathfinding algorithms to discover possible routes between any two airports in our system, forming the backbone of our journey planning capabilities.
+
+--------------------
+Slide 8: PATH FINDING ALGORITHM NOTES
+--------------------
+The core of our routing system is the implementation of Dijkstra's algorithm. This is what allows us to find the optimal path between any two airports based on the user's chosen optimization criterion.
+
+Examining the code, you can see the main components of the algorithm:
+- We start by initializing a priority queue (the open list) and adding our starting airport
+- The main loop processes airports in order of their current best score (f_score)
+- When we pull a node from the queue and it's our goal airport, we've found a path
+- Otherwise, we explore all neighboring airports (direct flights) and update their scores if we've found a better path to them
+- This continues until we either find the goal or exhaust all possible paths
+
+Our implementation has several optimizations and adaptations:
+- We use a custom priority queue that always returns the node with the lowest score
+- The scoring is flexible and changes based on whether we're optimizing for cost, time, or distance
+- We maintain a closed list of already-explored airports to avoid cycles and redundant work
+- When a path is found, our reconstruct_path function builds the complete route from start to goal
+
+The result is an efficient algorithm that can find the optimal path between any two airports in our system, forming the building blocks for our complete journey optimization.
+
+--------------------
+Slide 9: LAYOVER MANAGEMENT NOTES
+--------------------
+A critical component of realistic flight planning is layover management. In the real world, direct flights don't exist between many airport pairs, so we needed a system to automatically add logical layover airports.
+
+Our layover management system follows a progressive strategy:
+1. First, we always check if there's a direct flight between the origin and destination. As you can see in the code, we construct a simple two-airport path and check if it has a non-zero cost. If it does, we've found a direct flight and no layovers are needed.
+
+2. If no direct flight exists, we try to find a path with limited layovers. We first restrict the search to a maximum of 2 layovers, which covers most realistic scenarios while keeping paths reasonable.
+
+3. If that fails, we expand to allow up to 4 layovers, which can handle even very complex international routing needs.
+
+4. As a last resort, we run an unrestricted Dijkstra search, which will find any possible path regardless of the number of layovers (though we still have a maximum path length constraint to prevent extreme solutions).
+
+When layovers are added, we mark them explicitly in the path result, distinguishing them from the originally selected destinations. This allows us to visualize them differently in the output and provide clear information to the user about where transfers will be required.
+
+The example shows how this might look in practice, with layover airports automatically added to create a feasible route between destinations. This system ensures that our journey planner can always find a way to connect any two airports in our network, mirroring the flexibility of real-world air travel.
+
+--------------------
+Slide 10: AIRPORT SELECTION LOGIC NOTES
+--------------------
+The airport selection logic is one of the most interesting aspects of our system because it directly impacts the feasibility and quality of the generated itineraries.
+
+Our initial approach was straightforward but somewhat limited: we simply sorted all airports by their RouteCount (a measure of how many flights serve that airport) and always selected the highest-ranked airports for each country. This ensured that we were choosing major international hubs with good connectivity.
+
+However, we discovered that this created two issues:
+1. It led to very predictable itineraries, always choosing the same major airports
+2. It sometimes resulted in paths that, while technically optimal, didn't reflect the diversity of interesting destinations
+
+Our improved selection logic takes a more balanced approach. As you can see in the code:
+1. We still sort countries based on their connectivity (using the highest RouteCount airport in each country as a proxy)
+2. We select the top countries based on this ranking
+3. But crucially, within each country, we now randomly select an airport rather than always choosing the most connected one
+
+This hybrid approach gives us the best of both worlds:
+- By selecting countries based on connectivity, we ensure that our itineraries include places that are reasonably accessible
+- By randomly selecting airports within those countries, we introduce variety and discover more interesting destinations
+
+The result is a selection logic that balances connectivity with variety, creating itineraries that are both practical and diverse. This is a good example of how combining deterministic algorithms with controlled randomness can enhance the user experience.
+
+--------------------
+Slide 11: PERMUTATION-BASED OPTIMIZATION NOTES
+--------------------
+After selecting the airports to visit, we face another challenge: determining the optimal order to visit them. This is an instance of the famous Traveling Salesman Problem (TSP), which is known to be NP-hard.
+
+For a round trip visiting n intermediate airports, there are n! (factorial) possible orderings to consider. For example, with just 8 intermediate airports, there are 40,320 different possible orders - evaluating all of them is computationally intensive but still feasible.
+
+Our solution, as shown in the code, uses a permutation-based approach:
+1. We fix the start and end points (always Seattle in our case)
+2. We generate and evaluate all possible permutations of the intermediate airports
+3. For each ordering, we evaluate the feasibility and total metrics (cost, time, or distance) by finding the optimal path between each consecutive pair of airports
+4. If a complete path is valid (all segments have feasible routes), we compare it to our current best paths
+5. We keep track of the top 3 paths based on the user's chosen optimization criterion
+
+This approach guarantees that we find the globally optimal ordering among the selected airports. While it has factorial time complexity, we've made it practical through several optimizations:
+- Early termination of invalid paths
+- Efficient path comparison
+- Reuse of path segments when possible
+
+For larger itineraries where the factorial complexity becomes prohibitive, our progress tracking system (which we'll discuss next) keeps the user informed during the potentially lengthy calculation.
+
+--------------------
+Slide 12: PROGRESS TRACKING NOTES
+--------------------
+When dealing with algorithms that have factorial time complexity, calculation times can become significant. For larger itineraries, our permutation evaluation might take several minutes, which could lead to a poor user experience if not handled properly.
+
+To address this, we implemented a comprehensive progress tracking system that provides real-time feedback during lengthy calculations.
+
+As shown in the code:
+1. We track the number of permutations evaluated and the total to be checked
+2. We calculate and display the percentage completion in real-time
+3. We measure elapsed time and estimate the remaining time based on the current processing rate
+4. We update the display at regular intervals (every 5% of progress)
+
+This creates a responsive interface that keeps the user informed throughout the calculation process. Instead of wondering if the program has frozen, users can see exactly how far along the calculation is and how much longer it might take.
+
+The implementation uses several nice touches:
+- The progress updates are displayed using a carriage return (\r) to overwrite the same line, creating a clean updating effect
+- Time is displayed in a user-friendly minutes:seconds format
+- The milestone system ensures we don't waste time on too-frequent updates
+
+This attention to user experience details makes a significant difference when dealing with computationally intensive problems, transforming what could be a frustrating wait into an informative process.
+
+--------------------
+Slide 13: VISUALIZATION & RESULTS NOTES
+--------------------
+The final piece of our system is the visualization and presentation of results. After all the complex calculations, we need to present the information in a clear, useful format for the user.
+
+Our visualization system provides comprehensive information about the journey:
+- The complete route, showing every airport visited in sequence
+- Each airport is identified by both its IATA code and city name for clarity
+- Layover airports are explicitly marked with [layover] to distinguish them from primary destinations
+- Total metrics for the entire journey: cost, duration, and distance
+
+Additionally, for journeys with layovers, we provide detailed explanations of each transfer point, clearly showing which airports serve as connections between which destinations.
+
+The example shown demonstrates how this might look for a segment of a journey. The clean, text-based output makes the information easy to understand at a glance while providing all the details a traveler would need to understand their itinerary.
+
+This visualization is the culmination of all our previous work - the careful data processing, efficient algorithms, and intelligent airport selection all come together to produce a realistic, optimized global journey that's presented in an accessible format.
+
+--------------------
+Slide 14: CHALLENGES & SOLUTIONS NOTES
+--------------------
+Throughout the development of this project, we encountered several significant challenges that required creative solutions.
+
+Our first major hurdle was the "No Valid Path" problem. Our initial selection logic focused exclusively on connectivity, always choosing the airports with the highest RouteCount. We discovered that this sometimes led to paths where no valid routes could be found, even between major airports. This was because:
+1. Some airport pairs simply don't have direct flights between them
+2. Always choosing the same type of airport (major hubs) sometimes created unusual combinations that weren't well-served by existing routes
+
+We implemented two key solutions to address this issue:
+1. Our layover system, which automatically finds indirect connections via transfer airports
+2. A modified selection logic that balances connectivity with variety by:
+   - Still selecting countries based on connectivity ranking
+   - But choosing random airports within those countries instead of always picking the busiest one
+
+This hybrid approach significantly increased the success rate of finding valid paths while maintaining the diversity and interest of the generated itineraries.
+
+Our second major challenge was performance, particularly with the factorial complexity of evaluating all possible route orderings. For larger itineraries, this could lead to very long calculation times.
+
+We addressed this through:
+1. A progressive layover strategy that tries simpler solutions first
+2. Our real-time progress tracking system to keep users informed
+3. Optimizations in our Dijkstra implementation to speed up individual path calculations
+
+These solutions transformed potential limitations into manageable characteristics of the system, ensuring a good user experience even when dealing with computationally intensive problems.
+
+--------------------
+Slide 15: DEMO & CONCLUSION NOTES
+--------------------
+Now that we've explained the technical aspects of our system, let's see it in action with a live demonstration. As you can see, the program is straightforward to compile and run.
+
+During this project, we learned valuable lessons about:
+- Applying graph algorithms to solve real-world routing problems
+- The importance of balancing deterministic results with controlled randomness to create variety
+- How to design complex data structures that support efficient operations
+- Practical approaches to handling NP-hard problems like the Traveling Salesman Problem
+
+While we're proud of what we've built, there are several areas where the system could be enhanced in the future:
+- Adding support for additional constraints, such as price ranges or preferred airlines
+- Implementing a graphical user interface with map visualization
+- Further optimizing the algorithms to handle even larger itineraries more efficiently
+
+In conclusion, Global TravelCats demonstrates how theoretical computer science concepts can be applied to create practical, useful applications. By combining graph algorithms, data structures, and thoughtful design, we've created a system that can plan complex global journeys with realistic routing and optimizations.
+
+Thank you for your attention, and we'd be happy to answer any questions you might have about our implementation or the decisions we made along the way.
